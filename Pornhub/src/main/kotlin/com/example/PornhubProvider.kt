@@ -145,14 +145,12 @@ class PornhubProvider : MainAPI() {
         }.distinctBy { it.url }
 
     private fun extractListingThumbnail(image: Element): String? {
-        stableThumbnailUrl(image.attr("data-path"))?.let { return it }
-
-        return image.attr("abs:data-image")
-            .ifEmpty { image.attr("abs:data-mediumthumb") }
-            .ifEmpty { image.attr("abs:data-thumb_url") }
-            .ifEmpty { image.attr("abs:data-src") }
-            .ifEmpty { image.attr("abs:src") }
-            .takeIf { it.isNotEmpty() && !it.startsWith("data:") && !it.contains("blank.gif") }
+        // The addresses the site itself uses come first: they keep the access key some images need.
+        // Skip empty values and "data:" placeholders one by one, so a placeholder doesn't hide a real address.
+        val direct = THUMBNAIL_ATTRIBUTES.asSequence()
+            .map { image.attr("abs:$it") }
+            .firstOrNull { it.startsWith("http") && !it.contains("blank.gif") }
+        return direct ?: stableThumbnailUrl(image.attr("data-path"))
     }
 
     private fun stableThumbnailUrl(dataPath: String?): String? {
@@ -588,6 +586,9 @@ class PornhubProvider : MainAPI() {
     companion object {
         private const val IMAGE_BASE_URL = "https://ei.phncdn.com"
         private const val IMAGE_HOST = "ei.phncdn.com"
+        private val THUMBNAIL_ATTRIBUTES = listOf(
+            "data-mediumthumb", "data-thumb_url", "data-image", "data-src", "data-thumb", "data-poster", "src",
+        )
 
         private val AGE_COOKIES = mapOf(
             "accessAgeDisclaimerPH" to "1",
